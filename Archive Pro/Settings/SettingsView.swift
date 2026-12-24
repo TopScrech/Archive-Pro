@@ -9,6 +9,10 @@ struct SettingsView: View {
             SavingLocationPickerView(savingLocation: $store.savingLocation)
             ArchiveFormatPickerView(archiveFormat: $store.archiveFormat)
             
+            Section {
+                PrivacyPolicyButton()
+            }
+            
             Section("Debug") {
                 Button("Open the temporary directory", systemImage: "folder.badge.gearshape", action: vm.openTmpDir)
             }
