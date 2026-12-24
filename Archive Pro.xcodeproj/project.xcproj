@@ -19,15 +19,13 @@
       "version": {
         "up-to-next-major-version": "1.1.2",
       },
-    },
-    {
+    }, {
       "kind": "remote",
       "repository": "https://github.com/SimplyDanny/SwiftLintPlugins",
       "version": {
         "up-to-next-major-version": "0.65.1",
       },
-    },
-    {
+    }, {
       "kind": "remote",
       "repository": "https://github.com/TopScrech/ScrechKit",
       "version": {
@@ -71,47 +69,6 @@
     { "path": "<PROJECT>/Archive Pro/Tools/unrar", "type": "compiled.mach-o.executable", "index": false, "target-membership": [ { "build-phase": "Archive Pro/copy/Embed CLI Tools", "code-sign-on-copy": true } ] },
   ],
   "targets": [
-    {
-      "name": "Package Update Tools",
-      "id": "2C932F03F37A4CB988C93EF5",
-      "product": "id:3A7D7418D352FEFE4975A0B7",
-      "product-type": "bundle",
-      "dependencies": [
-        { "kind": "package", "package": "swift-update", "product-name": "swift-update" },
-      ],
-      "build-phases": [],
-      "build-settings": {
-        "SDKROOT": "macosx",
-        "SUPPORTED_PLATFORMS": "macosx",
-        "MACOSX_DEPLOYMENT_TARGET": "13.0",
-        "CODE_SIGNING_ALLOWED": "NO",
-        "GENERATE_INFOPLIST_FILE": "YES",
-        "PRODUCT_BUNDLE_IDENTIFIER": "dev.topscrech.PackageUpdateTools",
-        "PRODUCT_NAME": "Package Update Tools",
-        "SKIP_INSTALL": "YES",
-      },
-    },
-    {
-      "name": "Check Package Updates",
-      "id": "F73E6C52974E4610A8FD67C5",
-      "kind": "aggregate",
-      "dependencies": [ "Package Update Tools" ],
-      "build-phases": [
-        {
-          "kind": "script",
-          "name": "Check Package Updates",
-          "run-on-every-build": true,
-          "shell": "/bin/sh",
-          "script": "\"$BUILT_PRODUCTS_DIR/swift-update\" --xcode --path \"$PROJECT_FILE_PATH\" || true"
-        }
-      ],
-      "build-settings": {
-        "SDKROOT": "macosx",
-        "SUPPORTED_PLATFORMS": "macosx",
-        "ENABLE_USER_SCRIPT_SANDBOXING": "NO",
-        "SKIP_INSTALL": "YES"
-      }
-    },
     {
       "name": "Archive Pro",
       "id": "F31EAAE12E231705002D2665",
@@ -183,6 +140,46 @@
         "SWIFT_EMIT_LOC_STRINGS": "YES",
         "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
         "SWIFT_VERSION": "5.0",
+      },
+    }, {
+      "name": "Package Update Tools",
+      "id": "2C932F03F37A4CB988C93EF5",
+      "product": "Products/Package Update Tools.bundle",
+      "product-type": "bundle",
+      "dependencies": [
+        { "kind": "package", "package": "swift-update", "product-name": "swift-update" },
+      ],
+      "build-settings": {
+        "CODE_SIGNING_ALLOWED": "NO",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "MACOSX_DEPLOYMENT_TARGET": "13.0",
+        "PRODUCT_BUNDLE_IDENTIFIER": "dev.topscrech.PackageUpdateTools",
+        "PRODUCT_NAME": "Package Update Tools",
+        "SDKROOT": "macosx",
+        "SKIP_INSTALL": "YES",
+        "SUPPORTED_PLATFORMS": "macosx",
+      },
+    }, {
+      "name": "Check Package Updates",
+      "id": "F73E6C52974E4610A8FD67C5",
+      "kind": "aggregate",
+      "dependencies": [
+        "Package Update Tools",
+      ],
+      "build-phases": [
+        {
+          "kind": "script",
+          "name": "Check Package Updates",
+          "run-on-every-build": true,
+          "shell": "/bin/sh",
+          "script": "\"$BUILT_PRODUCTS_DIR/swift-update\" --xcode --path \"$PROJECT_FILE_PATH\" || true",
+        },
+      ],
+      "build-settings": {
+        "ENABLE_USER_SCRIPT_SANDBOXING": "NO",
+        "SDKROOT": "macosx",
+        "SKIP_INSTALL": "YES",
+        "SUPPORTED_PLATFORMS": "macosx",
       },
     },
   ],
@@ -257,6 +254,6 @@
     "SWIFT_EMIT_LOC_STRINGS": "YES",
     "SWIFT_OPTIMIZATION_LEVEL[config=Debug]": "-Onone",
   },
-  "last-upgrade": "26.3",
+  "last-upgrade": "27.3",
   "last-swift-update": "26.0",
 }
