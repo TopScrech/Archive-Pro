@@ -1,68 +1,49 @@
 import Foundation
-import OSLog
 
 extension Archiver {
-    static func embeddedRarURL() -> URL? {
-        embeddedToolURL("rar")
+    static func createRarArchive(
+        from sourceURL: URL,
+        at saveLocation: URL,
+        password: String? = nil,
+        onProgress: @escaping (Double) -> Void
+    ) async throws {
+        
+        let archiveURL = saveLocation.appending(path: "archive.rar")
+        let encryption = password == nil ? [] : ["-hp"]
+        
+        try await ToolRunner.run(
+            embeddedTool("rar"),
+            ["a", "-ep1", "-idn"] + encryption + [archiveURL.path, sourceURL.lastPathComponent],
+            in: sourceURL.deletingLastPathComponent(),
+            input: password.map { $0 + "\n" },
+            onProgress: onProgress
+        ).requireSuccess()
     }
     
-    static func embeddedUnrarURL() -> URL? {
-        embeddedToolURL("unrar")
-    }
-    
-    static func createRarArchive(from sourceURLs: [URL], at saveLocation: URL) throws -> URL? {
-        guard let rarURL = embeddedRarURL() else {
-            Logger().error("Embedded rar not found")
-            return nil
-        }
+    static func extractRarArchive(
+        at archiveURL: URL,
+        to saveLocation: URL,
+        password: String? = nil,
+        onProgress: @escaping (Double) -> Void
+    ) async throws {
         
-        try makeExecutable(rarURL)
+        let result = try await ToolRunner.run(
+            embeddedTool("unrar"),
+            ["x", "-o+", "-idn", archiveURL.path, saveLocation.path + "/"],
+            input: password.map { $0 + "\n" },
+            onProgress: onProgress
+        )
         
-        let archiveURL = saveLocation.appendingPathComponent("archive.rar")
-        let folderGroups = Dictionary(grouping: sourceURLs) {
-            $0.deletingLastPathComponent()
-        }
-        
-        for (folderURL, files) in folderGroups {
-            let process = Process()
-            process.executableURL = rarURL
-            process.currentDirectoryURL = folderURL
-            process.arguments = ["a", "-ep1", archiveURL.path] + files.map(\.lastPathComponent)
+        if result.status != 0 {
+            if password == nil, result.contains("Enter password") {
+                throw ArchiveError.passwordRequired
+            }
             
-            try process.run()
-            process.waitUntilExit()
-            
-            guard process.terminationStatus == 0 else {
-                print("RAR command failed for folder:", folderURL.path)
-                return nil
+            if password != nil, result.contains("password is incorrect") || result.contains("wrong password") {
+                throw ArchiveError.wrongPassword
             }
         }
         
-        return archiveURL
-    }
-    
-    static func extractRarArchive( at archiveURL: URL, to saveLocation: URL) throws -> Bool {
-        guard let rarURL = embeddedUnrarURL() else {
-            Logger().error("Embedded rar not found")
-            return false
-        }
-        
-        try makeExecutable(rarURL)
-        
-        let process = Process()
-        process.executableURL = rarURL
-        process.arguments = ["x", "-o+", archiveURL.path, saveLocation.path]
-        
-        try FileManager.default.createDirectory(at: saveLocation, withIntermediateDirectories: true)
-        
-        try process.run()
-        process.waitUntilExit()
-        
-        if process.terminationStatus == 0 {
-            return true
-        } else {
-            Logger().error("Unrar failed with status \(process.terminationStatus)")
-            return false
-        }
+        try result.requireSuccess()
     }
 }

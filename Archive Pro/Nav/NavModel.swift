@@ -31,7 +31,7 @@ final class NavModel: Codable {
     /// visibility, selected nav category, and navigation state based on proj data
     init(
         columnVisibility: NavigationSplitViewVisibility = .automatic,
-        selectedCategory: NavDestination? = nil
+        selectedCategory: NavDestination? = .home
     ) {
         self.columnVisibility = columnVisibility
         self.selectedCategory = selectedCategory
@@ -95,7 +95,7 @@ final class NavModel: Codable {
         self.selectedCategory = try container.decodeIfPresent(
             NavDestination.self,
             forKey: .selectedCategory
-        )
+        ) ?? .home
         
         self.columnVisibility = try container.decode(
             NavigationSplitViewVisibility.self,

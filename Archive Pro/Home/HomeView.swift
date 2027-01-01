@@ -3,7 +3,7 @@ import OSLog
 import UniformTypeIdentifiers
 
 struct HomeView: View {
-    @State private var archiveVM = ArchiveVM()
+    @Environment(ArchiveVM.self) private var archiveVM
     @EnvironmentObject private var store: ValueStore
     
     @State private var isTargeted = false
@@ -21,13 +21,21 @@ struct HomeView: View {
     }
     
     private func handleDrop(_ providers: [NSItemProvider]) async {
+        var urls: [URL] = []
+        
         for provider in providers {
-            guard let url = await loadURL(from: provider) else {
-                continue
+            if let url = await loadURL(from: provider) {
+                urls.append(url)
+            } else {
+                archiveVM.report(ArchiveError.unreadableDrop)
             }
-            
-            await handleURL(url)
         }
+        
+        _ = await archiveVM.process(
+            urls,
+            format: store.archiveFormat,
+            encrypts: store.encryptsArchives
+        )
     }
     
     private func loadURL(from provider: NSItemProvider) async -> URL? {
@@ -45,13 +53,10 @@ struct HomeView: View {
             }
         }
     }
-    
-    private func handleURL(_ url: URL) async {
-        _ = await archiveVM.handleIncomingURL(url, preferredArchiveFormat: store.archiveFormat)
-    }
 }
 
 #Preview {
     HomeView()
+        .environment(ArchiveVM())
         .environmentObject(ValueStore())
 }

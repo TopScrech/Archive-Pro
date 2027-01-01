@@ -1,64 +1,64 @@
 import Foundation
-import OSLog
 
 extension Archiver {
-    static func embedded7zzURL() -> URL? {
-        embeddedToolURL("7zz")
+    static func create7zArchive(
+        from sourceURL: URL,
+        at saveLocation: URL,
+        password: String? = nil,
+        onProgress: @escaping (Double) -> Void
+    ) async throws {
+        
+        try await compressWith7zz(
+            sourceURL,
+            to: saveLocation.appending(path: "archive.7z"),
+            options: password == nil ? [] : ["-p", "-mhe=on"],
+            password: password,
+            onProgress: onProgress
+        )
     }
     
-    static func create7zArchive(from sourceURLs: [URL], at saveLocation: URL) throws -> URL? {
-        guard let sevenZURL = embedded7zzURL() else {
-            Logger().error("Embedded 7zz not found")
-            return nil
-        }
+    static func compressWith7zz(
+        _ sourceURL: URL,
+        to archiveURL: URL,
+        options: [String],
+        password: String?,
+        onProgress: @escaping (Double) -> Void
+    ) async throws {
         
-        try makeExecutable(sevenZURL)
+        try await ToolRunner.run(
+            embeddedTool("7zz"),
+            ["a", "-bso0", "-bsp1"] + options + [archiveURL.path, sourceURL.lastPathComponent],
+            in: sourceURL.deletingLastPathComponent(),
+            input: password.map { $0 + "\n" },
+            onProgress: onProgress
+        ).requireSuccess()
+    }
+    
+    static func extract7zArchive(
+        at archiveURL: URL,
+        to saveLocation: URL,
+        password: String? = nil,
+        onProgress: @escaping (Double) -> Void
+    ) async throws {
         
-        let archiveURL = saveLocation.appendingPathComponent("archive.7z")
+        let result = try await ToolRunner.run(
+            embeddedTool("7zz"),
+            ["x", archiveURL.path, "-o" + saveLocation.path, "-y", "-bso0", "-bsp1"],
+            input: password.map { $0 + "\n" },
+            onProgress: onProgress
+        )
         
-        let folderGroups = Dictionary(grouping: sourceURLs) {
-            $0.deletingLastPathComponent()
-        }
-        
-        for (folderURL, files) in folderGroups {
-            let process = Process()
-            process.executableURL = sevenZURL
-            process.currentDirectoryURL = folderURL
-            process.arguments = ["a", archiveURL.path] + files.map(\.lastPathComponent)
+        if result.status != 0 {
+            // 7zz breaks with 255 when it asks for a password and stdin is empty
+            if password == nil, result.status == 255 {
+                throw ArchiveError.passwordRequired
+            }
             
-            try process.run()
-            process.waitUntilExit()
-            
-            guard process.terminationStatus == 0 else {
-                print("7zz command failed for folder:", folderURL.path)
-                return nil
+            if password != nil, result.contains("Wrong password") {
+                throw ArchiveError.wrongPassword
             }
         }
         
-        return archiveURL
-    }
-    
-    static func extract7zArchive(at archiveURL: URL, to saveLocation: URL) throws -> Bool {
-        guard let sevenZURL = embedded7zzURL() else {
-            Logger().error("Embedded 7zz not found")
-            return false
-        }
-        
-        try makeExecutable(sevenZURL)
-        
-        let process = Process()
-        process.executableURL = sevenZURL
-        process.currentDirectoryURL = saveLocation.deletingLastPathComponent()
-        process.arguments = ["x", archiveURL.path, "-o" + saveLocation.path, "-y"]
-        
-        try process.run()
-        process.waitUntilExit()
-        
-        guard process.terminationStatus == 0 else {
-            print("7zz extraction failed")
-            return false
-        }
-        
-        return true
+        try result.requireSuccess()
     }
 }

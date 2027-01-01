@@ -33,6 +33,13 @@ enum ArchiveFormat: String, Identifiable, CaseIterable {
         }
     }
     
+    var hasOptionalPassword: Bool {
+        switch self {
+        case .zip, .sevenZ, .rar: true
+        default: false
+        }
+    }
+    
     static var creatableCases: [ArchiveFormat] {
         allCases.filter(\.canCreate)
     }

@@ -1,50 +1,69 @@
 import Foundation
-import OSLog
 
 extension Archiver {
-    static func createZipArchive(from sourceURLs: [URL], at saveLocation: URL) throws -> URL? {
-        let archiveURL = saveLocation.appendingPathComponent("archive.zip")
+    static func createZipArchive(
+        from sourceURL: URL,
+        at saveLocation: URL,
+        password: String? = nil,
+        onProgress: @escaping (Double) -> Void
+    ) async throws {
         
-        // Extract folder and file names for grouping by folder
-        let folderGroups = Dictionary(grouping: sourceURLs) {
-            $0.deletingLastPathComponent()
+        let archiveURL = saveLocation.appending(path: "archive.zip")
+        
+        // The system zip only has the weak ZipCrypto encryption and takes passwords as arguments
+        if let password {
+            try await compressWith7zz(
+                sourceURL,
+                to: archiveURL,
+                options: ["-tzip", "-mem=AES256", "-p"],
+                password: password,
+                onProgress: onProgress
+            )
+            
+            return
         }
         
-        for (folderURL, files) in folderGroups {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
-            process.currentDirectoryURL = folderURL
-            process.arguments = ["-j", "-r", archiveURL.path] + files.map(\.lastPathComponent)
+        // -y stores symbolic links as links, copies would break signed app bundles
+        try await ToolRunner.run(
+            systemTool("zip"),
+            ["-q", "-r", "-y", archiveURL.path, sourceURL.lastPathComponent],
+            in: sourceURL.deletingLastPathComponent()
+        ).requireSuccess()
+    }
+    
+    static func extractZipArchive(
+        at archiveURL: URL,
+        to saveLocation: URL,
+        password: String? = nil,
+        onProgress: @escaping (Double) -> Void
+    ) async throws {
+        
+        if password == nil {
+            let result = try await ToolRunner.run(
+                systemTool("unzip"),
+                ["-q", "-o", archiveURL.path, "-d", saveLocation.path]
+            )
             
-            try process.run()
-            process.waitUntilExit()
+            if result.contains("unable to get password") {
+                throw ArchiveError.passwordRequired
+            }
             
-            guard
-                process.terminationStatus == 0
-            else {
-                Logger().error("Zip command failed for folder: \(folderURL.path)")
-                return nil
+            // 1 means finished with warnings
+            if result.status == 0 || result.status == 1 {
+                return
+            }
+            
+            // 81 means unsupported compression or encryption such as AES, which 7zz can handle
+            guard result.status == 81 else {
+                return try result.requireSuccess()
             }
         }
         
-        return archiveURL
-    }
-    
-    static func extractZipArchive(at archiveURL: URL, to saveLocation: URL) throws -> Bool {
-        try FileManager.default.createDirectory(at: saveLocation, withIntermediateDirectories: true)
-        
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
-        process.arguments = [archiveURL.path, "-d", saveLocation.path]
-        
-        try process.run()
-        process.waitUntilExit()
-        
-        guard process.terminationStatus == 0 else {
-            Logger().error("Unzip failed with status \(process.terminationStatus)")
-            return false
-        }
-        
-        return true
+        try await extract7zArchive(
+            at: archiveURL,
+            to: saveLocation,
+            password: password,
+            onProgress: onProgress
+        )
     }
 }

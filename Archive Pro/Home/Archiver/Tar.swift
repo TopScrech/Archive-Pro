@@ -1,49 +1,29 @@
 import Foundation
 
 extension Archiver {
-    static func createTarArchive(from sourceURLs: [URL], at saveLocation: URL) throws -> URL? {
-        let archiveURL = saveLocation.appendingPathComponent("archive.tar")
+    /// - Parameter compression: tar option such as `--gzip`, nil for a plain tar
+    static func createTarArchive(
+        from sourceURL: URL,
+        at saveLocation: URL,
+        fileExtension: String = "tar",
+        compression: String? = nil
+    ) async throws {
         
-        // Extract folder and file names for grouping by folder
-        let folderGroups = Dictionary(grouping: sourceURLs) {
-            $0.deletingLastPathComponent()
-        }
+        let archiveURL = saveLocation.appending(path: "archive.\(fileExtension)")
+        let options = compression.map { [$0] } ?? []
         
-        for (folderURL, files) in folderGroups {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
-            process.currentDirectoryURL = folderURL
-            
-            let fileNames = files.map(\.lastPathComponent)
-            process.arguments = ["-cf", archiveURL.path] + fileNames
-            
-            try process.run()
-            process.waitUntilExit()
-            
-            guard process.terminationStatus == 0 else {
-                print("Tar command failed for folder:", folderURL.path)
-                return nil
-            }
-        }
-        
-        return archiveURL
+        try await ToolRunner.run(
+            systemTool("tar"),
+            ["-c"] + options + ["-f", archiveURL.path, sourceURL.lastPathComponent],
+            in: sourceURL.deletingLastPathComponent()
+        ).requireSuccess()
     }
     
-    static func extractTarArchive(at archiveURL: URL, to saveLocation: URL) throws -> Bool {
-        try FileManager.default.createDirectory(at: saveLocation, withIntermediateDirectories: true)
-        
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
-        process.arguments = ["-xf", archiveURL.path, "-C", saveLocation.path]
-        
-        try process.run()
-        process.waitUntilExit()
-        
-        guard process.terminationStatus == 0 else {
-            print("Tar extraction failed")
-            return false
-        }
-        
-        return true
+    /// tar detects the compression by itself
+    static func extractTarArchive(at archiveURL: URL, to saveLocation: URL) async throws {
+        try await ToolRunner.run(
+            systemTool("tar"),
+            ["-xf", archiveURL.path, "-C", saveLocation.path]
+        ).requireSuccess()
     }
 }
